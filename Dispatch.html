@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Tableau de garde – Dispatch</title>
+<style>
+  :root{
+    --bg:#0b0f14; --panel:#121821; --line:#223044;
+    --text:#e8eef5; --muted:#93a7bf; --accent:#3a8bf2; --danger:#e74c3c;
+  }
+  html,body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,Segoe UI,Arial,sans-serif;}
+  h1{margin:16px;font-size:24px}
+
+  .toolbar{display:flex;align-items:center;gap:10px;margin:0 16px 12px;flex-wrap:wrap}
+  button{background:var(--accent);border:0;border-radius:8px;padding:8px 14px;color:#fff;cursor:pointer;font-weight:600}
+  button.secondary{background:#607d8b}
+  button.danger{background:#e74c3c}
+  button.ghost{background:#0f1520;border:1px solid #2c3d52}
+
+  /* Panels */
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin:0 16px 14px;padding:14px}
+  .panel h2{margin:0 0 10px;font-size:18px}
+
+  /* Postes de commandement */
+  .grid-roles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .role{display:flex;flex-direction:column;gap:6px}
+  .role label{font-size:12px;color:var(--muted)}
+  .role input{width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #2c3d52;background:#0f1520;color:#fff}
+
+  /* Notes */
+  .grid-notes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .note{display:flex;flex-direction:column;gap:6px}
+  .note label{font-size:12px;color:var(--muted)}
+  .note textarea{background:#0f1520;border:1px solid #2c3d52;border-radius:10px;color:#fff;padding:10px;min-height:120px;resize:vertical;white-space:pre-wrap}
+
+  /* Stats */
+  .stats{display:flex;justify-content:center;gap:30px;margin:16px 0}
+  .stat{background:#121821;border:1px solid #223044;border-radius:10px;padding:10px 16px;text-align:center}
+
+  /* Tableau principal */
+  table{width:calc(100% - 32px);border-collapse:collapse;margin:0 16px;background:var(--panel)}
+  th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:middle}
+  th{background:#182030;text-transform:uppercase;font-size:12px;letter-spacing:0.5px;position:sticky;top:0}
+  input,select{width:100%;box-sizing:border-box;padding:6px;border-radius:6px;border:1px solid #2c3d52;background:#0f1520;color:#fff}
+  .read{opacity:.95}
+
+  /* OUT chips */
+  .out-list{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{background:#0f1520;border:1px solid #2c3d52;border-radius:999px;padding:8px 12px;display:flex;gap:8px;align-items:center}
+  .chip .veh{font-weight:800}
+  .chip .attr{color:#ffec99}
+  .chip .comment{color:#cfe1ff;opacity:.95}
+
+  /* Modal Paramétrages */
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:9999;visibility:hidden;opacity:0;transition:.3s}
+  .modal.show{visibility:visible;opacity:1}
+  .box{background:#121821;padding:20px;border-radius:10px;width:90%;max-width:980px;max-height:90vh;overflow:auto;border:1px solid var(--line)}
+  .muted{color:#93a7bf;font-size:12px}
+  .tabs{display:flex;gap:8px;border-bottom:1px solid var(--line);margin-bottom:12px}
+  .tab{background:#0f1520;border:1px solid #2c3d52;color:#cfe1ff;padding:8px 12px;border-radius:10px 10px 0 0;cursor:pointer}
+  .tab.active{background:#182030;border-bottom-color:#182030}
+  .tabpanes>.pane{display:none}
+  .tabpanes>.pane.active{display:block}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+  label.small{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
+  .close{float:right;cursor:pointer;color:#ccc}
+
+  /* Masquer KM & Heure sortie dans le visuel dispatch */
+  th:nth-child(7),td:nth-child(7),th:nth-child(8),td:nth-child(8){display:none;}
+</style>
+</head>
+<body>
+  <h1>Tableau de garde</h1>
+
+  <div class="toolbar">
+    <button onclick="openSettings()">⚙️ Paramétrages</button>
+    <button onclick="openMissions()">🆕 Nouvelles missions</button>
+    <button class="ghost" onclick="window.open('tv-grid.html','_blank')">📺 TV Statuts</button>
+    <button class="ghost" onclick="window.open('tv-missions.html','_blank')">📺 TV Missions</button>
+    <button class="danger" onclick="clearAll()">🧹 Réinitialiser</button>
+  </div>
+
+  <!-- Postes de commandement -->
+  <div class="panel">
+    <h2>Postes de commandement</h2>
+    <div class="grid-roles">
+      <div class="role"><label>Officier de semaine</label><input data-rolekey="officier_semaine" type="text"></div>
+      <div class="role"><label>Officier de garde</label><input data-rolekey="officier_garde" type="text"></div>
+      <div class="role"><label>Responsable des opérations</label><input data-rolekey="responsable_operations" type="text"></div>
+      <div class="role"><label>Chef de groupe</label><input data-rolekey="chef_groupe" type="text"></div>
+      <div class="role"><label>Chef de poste</label><input data-rolekey="chef_poste" type="text"></div>
+      <div class="role"><label>1er centraliste</label><input data-rolekey="centraliste_1" type="text"></div>
+      <div class="role"><label>2e centraliste</label><input data-rolekey="centraliste_2" type="text"></div>
+    </div>
+  </div>
+
+  <!-- Notes -->
+  <div class="panel">
+    <h2>Notes globales</h2>
+    <div class="grid-notes">
+      <div class="note"><label>Matériel à récupérer</label><textarea id="note_materiel"></textarea></div>
+      <div class="note"><label>Informations & remarques</label><textarea id="note_infos"></textarea></div>
+    </div>
+    <div class="muted">Ces notes apparaissent dans la bannière TV.</div>
+  </div>
+
+  <!-- Statistiques -->
+  <div class="stats">
+    <div class="stat"><b id="cDispo">0</b><br>Disponibles</div>
+    <div class="stat"><b id="cSorti">0</b><br>Sortis</div>
+    <div class="stat"><b id="cReserve">0</b><br>Réserve</div>
+    <div class="stat"><b id="cIndispo">0</b><br>Indisponibles</div>
+  </div>
+
+  <!-- Tableau -->
+  <table>
+    <thead>
+      <tr><th>Véhicule</th><th>Chauffeur</th><th>Soins</th><th>3ᵉ Homme</th><th>Attribution</th><th>Plaque</th><th>Km</th><th>Heure sortie</th><th>Statut</th><th>Commentaire</th></tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+
+  <!-- OUT -->
+  <div class="panel">
+    <h2>Véhicules OUT</h2>
+    <div id="outList" class="out-list"></div>
+  </div>
+
+  <!-- MODAL PARAMETRAGES -->
+  <div id="modal" class="modal">
+    <div class="box">
+      <span class="close" onclick="closeSettings()">✖</span>
+      <h2>Paramétrages</h2>
+      <div class="tabs">
+        <div class="tab active" id="tab-veh" onclick="switchTab('veh')">Véhicules</div>
+        <div class="tab" id="tab-new" onclick="switchTab('new')">Nouveau véhicule</div>
+      </div>
+      <div class="tabpanes">
+        <div class="pane active" id="pane-veh"><div class="grid" id="configGrid"></div><div style="text-align:right;margin-top:10px"><button onclick="saveSettings()">💾 Enregistrer</button></div></div>
+        <div class="pane" id="pane-new">
+          <div class="grid" id="newVehForm">
+            <div><label class="small">Identifiant</label><input id="nv_id" placeholder="AS 60"></div>
+            <div><label class="small">Nom affiché</label><input id="nv_name" placeholder="Ambulance 60"></div>
+            <div><label class="small">Plaque</label><input id="nv_plate" placeholder="1-ABC-123"></div>
+            <div><label class="small">Attribution</label><select id="nv_attrib"></select></div>
+          </div>
+          <div style="text-align:right;margin-top:10px"><button onclick="addVehicle()">➕ Ajouter</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+const STORAGE_KEY="dispatch_parc_vehicules", PASSWORD="Password01";
+const VEH_DEF=["AS 55","AS 54","AS 53","AS 31","AS 36","AS 52","AS 43","AS 380","AS 37","L 6","L 5","AT 40","AS 46","AS 42","S 2","S 1"];
+const ATTRIB=["","LH1","LH2","LH3","LH4","LH5","LH6","LH7","LH8","Prev","LOG"];
+let data=read(); function read(){try{return JSON.parse(localStorage.getItem(STORAGE_KEY)||"{}");}catch{return {};}}
+function save(){localStorage.setItem(STORAGE_KEY,JSON.stringify(data));}
+function ensure(){
+ if(!data._settings)data._settings={vehs:VEH_DEF.map(id=>({id,name:id,plaque:"",attrib:""}))};
+ const all=new Set([...VEH_DEF,...data._settings.vehs.map(v=>v.id)]);
+ all.forEach(v=>{if(!data[v])data[v]={XO:"",S:"",PS:"",attribution:"",plaque:"",km:"",heure_sortie:"",statut:"Disponible",commentaire:"",name:v};});
+ if(!data._roles)data._roles={};
+ if(!data._notes)data._notes={materiel:"",infos:""};
+}
+function renderAll(){roles();notes();veh();stats();}
+function roles(){document.querySelectorAll('[data-rolekey]').forEach(i=>{i.value=data._roles[i.dataset.rolekey]||"";i.oninput=e=>{data._roles[i.dataset.rolekey]=e.target.value;save();};});}
+function notes(){note_materiel.value=data._notes.materiel||"";note_infos.value=data._notes.infos||"";note_materiel.oninput=e=>{data._notes.materiel=e.target.value;save();};note_infos.oninput=e=>{data._notes.infos=e.target.value;save();};}
+function veh(){
+ const tb=tbody;tb.innerHTML="";
+ data._settings.vehs.forEach(v=>{
+  const d=data[v.id];
+  tb.insertAdjacentHTML("beforeend",`<tr>
+    <td><b>${d.name||v.id}</b></td>
+    <td><input data-v="${v.id}" data-k="XO" value="${d.XO||""}"></td>
+    <td><input data-v="${v.id}" data-k="S" value="${d.S||""}"></td>
+    <td><input data-v="${v.id}" data-k="PS" value="${d.PS||""}"></td>
+    <td class="read">${d.attribution||v.attrib||"—"}</td>
+    <td class="read">${d.plaque||v.plaque||"—"}</td>
+    <td>${d.km||""}</td><td>${d.heure_sortie||""}</td>
+    <td><select data-v="${v.id}" data-k="statut"><option>Disponible</option><option>Sorti</option><option>Réserve</option><option>Indisponible</option></select></td>
+    <td><input data-v="${v.id}" data-k="commentaire" value="${d.commentaire||""}"></td></tr>`);
+ });
+ document.querySelectorAll("input[data-v],select[data-v]").forEach(el=>el.oninput=e=>{
+  const v=e.target.dataset.v,k=e.target.dataset.k;if(!data[v])data[v]={};data[v][k]=e.target.value;save();stats();out();
+ });
+ stats();out();
+}
+function stats(){
+ const vehs=data._settings.vehs.map(v=>data[v.id]);
+ const c={d:vehs.filter(v=>v.statut=="Disponible").length,s:vehs.filter(v=>v.statut=="Sorti").length,r:vehs.filter(v=>v.statut=="Réserve").length,i:vehs.filter(v=>v.statut=="Indisponible").length};
+ cDispo.textContent=c.d;cSorti.textContent=c.s;cReserve.textContent=c.r;cIndispo.textContent=c.i;
+}
+function out(){
+ const box=outList;box.innerHTML="";
+ data._settings.vehs.forEach(v=>{
+  const d=data[v.id];if(d.statut=="Indisponible")box.insertAdjacentHTML("beforeend",`<div class="chip"><span>❌</span><span class="veh">${d.name}</span>${d.attribution?`<span class="attr">[${d.attribution}]</span>`:""}${d.commentaire?`<span class="comment">— ${d.commentaire}</span>`:""}</div>`);
+ });
+}
+
+/* Paramétrages */
+function openSettings(){const pw=prompt("Mot de passe Paramétrages :");if(pw!==PASSWORD)return alert("Mot de passe incorrect");buildSettings();document.getElementById("modal").classList.add("show");}
+function closeSettings(){document.getElementById("modal").classList.remove("show");}
+function switchTab(t){document.getElementById("tab-veh").classList.toggle("active",t=="veh");document.getElementById("tab-new").classList.toggle("active",t=="new");document.getElementById("pane-veh").classList.toggle("active",t=="veh");document.getElementById("pane-new").classList.toggle("active",t=="new");}
+function buildSettings(){
+ const g=configGrid;g.innerHTML="";
+ data._settings.vehs.forEach(v=>{
+  const d=data[v.id];
+  g.insertAdjacentHTML("beforeend",`<div><label class="small"><b>${v.id}</b></label>
+   <label class="small">Nom affiché</label><input id="n_${v.id}" value="${d.name||v.id}">
+   <label class="small">Plaque</label><input id="p_${v.id}" value="${d.plaque||v.plaque||""}">
+   <label class="small">Attribution</label><select id="a_${v.id}">${ATTRIB.map(o=>`<option ${o==(d.attribution||v.attrib)?"selected":""}>${o}</option>`).join("")}</select></div>`);
+ });
+ const sel=nv_attrib;sel.innerHTML=ATTRIB.map(o=>`<option>${o}</option>`).join("");
+}
+function saveSettings(){
+ data._settings.vehs.forEach(v=>{
+  const d=data[v.id];d.name=document.getElementById("n_"+v.id).value;d.plaque=document.getElementById("p_"+v.id).value;d.attribution=document.getElementById("a_"+v.id).value;
+  v.name=d.name;v.plaque=d.plaque;v.attrib=d.attribution;
+ });
+ save();veh();closeSettings();
+}
+function addVehicle(){
+ const id=nv_id.value.trim(),name=nv_name.value.trim()||id,pl=nv_plate.value.trim(),a=nv_attrib.value;
+ if(!id)return alert("Identifiant requis");
+ if(data._settings.vehs.find(v=>v.id==id))return alert("Ce véhicule existe déjà");
+ data._settings.vehs.push({id,name,plaque:pl,attrib:a});
+ data[id]={XO:"",S:"",PS:"",attribution:a,plaque:pl,km:"",heure_sortie:"",statut:"Disponible",commentaire:"",name};
+ save();buildSettings();veh();alert("Véhicule ajouté !");
+}
+
+/* Nouvelles missions */
+function openMissions(){window.open("missions.html","_blank");}
+
+/* Reset + sync */
+function clearAll(){if(confirm("Tout effacer ?")){localStorage.removeItem(STORAGE_KEY);location.reload();}}
+window.addEventListener("storage",e=>{if(e.key===STORAGE_KEY){data=JSON.parse(e.newValue||"{}");ensure();renderAll();}});
+ensure();renderAll();
+</script>
+<!-- MODALE RÉ-ATTRIBUTION LH -->
+<div id="modalReassign" class="modal" style="position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:9999;visibility:hidden;opacity:0;transition:.2s">
+  <div class="box" style="background:#121821;border:1px solid #223044;border-radius:12px;padding:18px;max-width:640px;width:92%;max-height:90vh;overflow:auto;color:#e8eef5">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <h2 style="margin:0;font-size:18px">Ré-attribuer <span id="rea_attrib">LH?</span></h2>
+      <button onclick="cancelReassign()" style="background:#0f1520;border:1px solid #2c3d52;color:#cfe1ff;border-radius:8px;padding:6px 10px;cursor:pointer">✖</button>
+    </div>
+
+    <p style="margin:.5rem 0 1rem">
+      Le véhicule <b id="rea_fromVeh">—</b> passe <b>Indisponible</b> tout en portant <b id="rea_attrib2">LH?</b>.<br>
+      Choisis un autre véhicule pour reprendre cette attribution.
+    </p>
+
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+      <input id="rea_search" placeholder="Rechercher un véhicule…" oninput="renderReassignCandidates()"
+             style="flex:1;padding:8px;border-radius:8px;border:1px solid #2c3d52;background:#0f1520;color:#fff">
+      <button class="ghost" onclick="liberateOnly()" style="background:#0f1520;border:1px solid #2c3d52;color:#cfe1ff;border-radius:8px;padding:8px 12px;cursor:pointer">
+        Libérer sans ré-attribuer
+      </button>
+    </div>
+
+    <div id="rea_list" style="max-height:50vh;overflow:auto;border:1px solid #2c3d52;border-radius:10px"></div>
+
+    <div style="text-align:right;margin-top:12px;display:flex;gap:8px;justify-content:flex-end">
+      <button class="secondary" onclick="cancelReassign()" style="background:#607d8b;border:0;border-radius:8px;padding:8px 12px;color:#fff;cursor:pointer">Annuler</button>
+      <button onclick="confirmReassign()" style="background:#3a8bf2;border:0;border-radius:8px;padding:8px 14px;color:#fff;cursor:pointer;font-weight:600">Confirmer</button>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
